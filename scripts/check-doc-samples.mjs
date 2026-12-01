@@ -26,7 +26,12 @@ const pages = [
   ...fs
     .globSync("docs/**/*.md", { cwd: root })
     // Planning documents and VitePress internals are not site pages.
-    .filter((p) => !/[A-Z_]+\.md$/.test(p) && !p.includes(".vitepress")),
+    .filter(
+      (p) =>
+        !/[A-Z_]+\.md$/.test(p) &&
+        !p.includes(".vitepress") &&
+        !p.includes("superpowers"),
+    ),
 ];
 
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -72,6 +77,7 @@ fs.writeFileSync(
           "flue-guard/adapters": ["src/adapters.ts"],
           "flue-guard/testing": ["src/testing.ts"],
           "flue-guard/jev": ["src/jev.ts"],
+          "flue-guard/replay": ["src/replay.ts"],
         },
       },
       include: ["./**/*.ts"],

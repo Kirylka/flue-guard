@@ -53,6 +53,7 @@ import { evaluateGuard, type GuardAssessment } from "./guard.js";
 import { defaultRedactor, type Redactor } from "./redaction.js";
 import { deniedScopes, normalizeScopes } from "./scope.js";
 import { toFlueTool, type FlueToolDefinition } from "./flue.js";
+import { DRY_RUN, type DryRun } from "./dry-run.js";
 import {
   AccessDeniedError,
   ApprovalDeniedError,
@@ -136,6 +137,8 @@ export interface GovernedToolkitOptions {
   redaction?: Redactor;
   /** Injectable clock for deterministic audit timestamps in tests. */
   clock?: () => number;
+  /** Internal, used by `flue-guard/replay`. Not part of the public API. */
+  [DRY_RUN]?: DryRun;
 }
 
 export interface GovernedToolkit {
@@ -193,6 +196,36 @@ export interface GovernedToolkit {
 function errorCode(err: unknown): string {
   if (err instanceof GovernanceError) return err.code;
   return err instanceof Error ? err.message : String(err);
+}
+
+/** Whether a value survives a trip through JSON unchanged. */
+function isJsonPlain(value: unknown): boolean {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return true;
+  }
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.every(isJsonPlain);
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  return Object.values(value).every(isJsonPlain);
+}
+
+/** Whether a log entry holds everything the checks saw for this call. */
+function replayInputsOf(
+  ctx: TrustedContext,
+  args: unknown,
+  redactedArgs: unknown,
+): "full" | "partial" {
+  if (ctx.attributes || ctx.initiator?.roles || ctx.initiator?.tenantId) {
+    return "partial";
+  }
+  // A Set, a Date or a class instance from a transforming validator is stored
+  // in another shape than the checks saw, so the log cannot replay it.
+  return isJsonPlain(args) &&
+    JSON.stringify(args) === JSON.stringify(redactedArgs)
+    ? "full"
+    : "partial";
 }
 
 /** Resolve whether an approval policy is triggered for this call. */
@@ -311,7 +344,10 @@ export function createGovernedToolkit(
     ): FlueCompatibleTool {
     const { authorize, scopeIsOnlyGate } = checkSpec(spec, options.trustedSources);
     const validate = makeValidator(spec.parameters);
-    const redactor = spec.redact ?? baseRedactor;
+    // A dry run writes no log, so it has nothing to mask.
+    const redactor: Redactor = options[DRY_RUN]
+      ? (value) => value
+      : (spec.redact ?? baseRedactor);
     const appendAudit = (input: AuditInput) =>
       auditLog.append({
         ...input,
@@ -332,8 +368,10 @@ export function createGovernedToolkit(
     ): Promise<unknown> => {
       const toolCallId = call?.toolCallId || undefined;
       let assessment: GuardAssessment | undefined;
+      let replayInputs: "full" | "partial" | undefined;
       const audit = (input: AuditInput) => appendAudit({
         ...input,
+        ...(replayInputs ? { replayInputs } : {}),
         ...(assessment ? { guard: redactor(assessment) } : {}),
       });
       // 1. Resolve trusted context (fail-closed; we still record the denial).
@@ -360,6 +398,8 @@ export function createGovernedToolkit(
         // their hashes are unchanged.
         ...(ctx.initiator ? { initiatorId: ctx.initiator.id } : {}),
         tenantId: ctx.tenantId,
+        actorRoles: ctx.actor.roles,
+        scopes: ctx.scopes ?? [],
         tool: spec.name,
         requestId: ctx.requestId,
         // Omitted when the host gives no call id, so entries stay unchanged.
@@ -377,10 +417,15 @@ export function createGovernedToolkit(
       let redactedArgs: unknown;
 
       try {
+        // A dry run replays a recorded call: its arguments already passed
+        // validation, and only the listed checks can be trusted to run.
+        const dry = options[DRY_RUN]?.checks(hostContext);
+        const checkScope = !dry || dry.includes("scope");
+
         // 2. Validate arguments.
         let args: TArgs;
         try {
-          args = await validate(rawArgs);
+          args = dry ? (rawArgs as TArgs) : await validate(rawArgs);
         } catch (err) {
           await audit({
             ...base,
@@ -395,7 +440,8 @@ export function createGovernedToolkit(
         }
 
         redactedArgs = redactor(args);
-        requested = normalizeScopes(spec.scope?.(args, ctx));
+        replayInputs = replayInputsOf(ctx, args, redactedArgs);
+        requested = checkScope ? normalizeScopes(spec.scope?.(args, ctx)) : [];
         const execCtx: ExecutionContext = {
           ...ctx,
           authorizedScopes: requested,
@@ -429,7 +475,7 @@ export function createGovernedToolkit(
         // A load-bearing scope gate must actually derive something: an empty
         // requested list is vacuously "in scope", which would let this side
         // effect run ungated for this call. Fail closed instead.
-        if (scopeIsOnlyGate && requested.length === 0) {
+        if (checkScope && scopeIsOnlyGate && requested.length === 0) {
           await denyAudit("scope_violation");
           throw new ScopeViolationError(spec.name, [], allowedScopes);
         }
@@ -440,7 +486,7 @@ export function createGovernedToolkit(
         }
 
         // 5. Authorization, keyed to a declared trusted anchor.
-        if (authorize) {
+        if (authorize && (!dry || dry.includes("authorize"))) {
           const a = authorize;
           const ok =
             a.anchor === "caller"
@@ -454,6 +500,8 @@ export function createGovernedToolkit(
             throw new AuthorizationDeniedError(spec.name);
           }
         }
+
+        if (dry) return undefined;
 
         // Clone only the guard/handler arguments; the other steps keep their inputs.
         let executionArgs = args;

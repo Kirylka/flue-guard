@@ -111,7 +111,7 @@ explains why `gov.run` around `dispatch()` is not enough.
 | | |
 | --- | --- |
 | [Tutorial](https://kirylka.github.io/flue-guard/tutorial) | Your first governed tool: a denied call and a verified audit line, in five minutes |
-| [How-to guides](https://kirylka.github.io/flue-guard/guides/authorize-vs-scope) | Authorize vs scope, human approval, safe retries, audit protection, Cloudflare Workers, shaping model output, [the Jev guard](https://kirylka.github.io/flue-guard/guides/jev-guard) |
+| [How-to guides](https://kirylka.github.io/flue-guard/guides/authorize-vs-scope) | Authorize vs scope, human approval, safe retries, audit protection, Cloudflare Workers, shaping model output, [replaying a rule change](https://kirylka.github.io/flue-guard/guides/replay-a-rule-change), [the Jev guard](https://kirylka.github.io/flue-guard/guides/jev-guard) |
 | [Reference](https://kirylka.github.io/flue-guard/reference/entry-points) | Every entry point, tool-spec field, error, and adapter interface |
 | [Explanation](https://kirylka.github.io/flue-guard/explanation/why-flue-guard) | Why it exists, the pipeline, the trust model |
 
@@ -125,7 +125,8 @@ explains why `gov.run` around `dispatch()` is not enough.
   Valibot it sees the real fields.
 - **Keep secrets out of keys and scopes.** Idempotency keys and scopes go into
   the log as-is, because that's how you find related entries later. Build them
-  from ids, never from emails, tokens or anything personal.
+  from ids, never from emails, tokens or anything personal. The caller's roles
+  and allowed scopes go into every entry as-is too, so a call can be replayed.
 - **One file, one writer.** The file log assumes one process. If you run
   several instances, keep the log in a database instead, like the
   [D1 example](https://github.com/Kirylka/flue-guard/blob/main/examples/cloudflare-adapters.ts).
@@ -138,6 +139,7 @@ explains why `gov.run` around `dispatch()` is not enough.
 | `flue-guard/audit` | `hashEntry`, `verifyChain`, `HashChainAuditLog`, `InMemoryAuditLog` |
 | `flue-guard/adapters` | default RBAC / redaction / idempotency, scope helpers, `toFlueTool` |
 | `flue-guard/testing` | in-memory test doubles |
+| `flue-guard/replay` | `replay`, and the `npx flue-guard replay` command: which recorded calls a rule change would refuse |
 | `flue-guard/jev` | `createJevGuard` (experimental; needs `@typesafe-ai/sdk`) |
 
 Start with `govern()`. You'll rarely need `createGovernedToolkit`; it builds the

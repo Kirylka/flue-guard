@@ -13,6 +13,8 @@ export default defineConfig({
     "Governance layer for Flue tools: in-process authorization, idempotency, and tamper-evident audit.",
   base: "/flue-guard/",
   lastUpdated: true,
+  // Design notes and build plans, not site pages.
+  srcExclude: ["superpowers/**"],
   themeConfig: {
     nav: [
       { text: "Tutorial", link: "/tutorial" },
@@ -42,6 +44,7 @@ export default defineConfig({
           { text: "Require human approval", link: "/guides/require-approval" },
           { text: "Make retries safe", link: "/guides/safe-retries" },
           { text: "Verify & protect the audit log", link: "/guides/protect-the-audit-log" },
+          { text: "Replay a rule change", link: "/guides/replay-a-rule-change" },
           { text: "Run on Cloudflare Workers", link: "/guides/cloudflare-workers" },
           { text: "Shape what the model sees", link: "/guides/shape-model-output" },
         ],
