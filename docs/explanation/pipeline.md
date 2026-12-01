@@ -62,6 +62,24 @@ Two rules hold for every call:
   handler errors, and errors thrown by a check or an adapter. An error that no
   step recorded is written exactly once by a final catch.
 
+## Replay runs the same steps
+
+[Replay](/guides/replay-a-rule-change) answers one question: which past calls
+would a changed rule refuse? It doesn't copy the checks. It calls this
+pipeline with a switch that keeps three steps and drops the rest:
+
+```
+context -> roles -> scope -> authorize (only if you ask)
+```
+
+The caller comes from the log entry: the roles and allowed scopes recorded at
+call time. Validation is skipped, because the recorded arguments already
+passed it. The pipeline returns before the guard, so nothing after that point
+can run.
+
+The switch isn't part of the public API. No import path reaches it, so an
+application can't turn enforcement into a dry run by accident.
+
 ## Where the pieces live
 
 `createGovernedToolkit` holds everything the tools share: the audit log, the

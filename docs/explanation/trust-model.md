@@ -42,6 +42,13 @@ arguments cannot be written at all.
   The model is told the call is waiting; it does not get an error to argue
   with or work around.
 
+- A replay changes nothing. It runs the roles, scope, and `authorize` checks
+  and stops there. It runs no handler, guard, approval, validator, or
+  redactor, and it writes to no log.
+- A replay never decides from a value it doesn't have. If the log holds
+  masked arguments, the call gets the roles check only, or it's reported as
+  not replayed.
+
 ## Not guaranteed, on purpose
 
 - **That your checks are right.** In
@@ -65,6 +72,12 @@ arguments cannot be written at all.
 - **That a signal tells the truth.** `withSignal` believes the attributes it
   is given. If anything other than your authenticated server can send the
   agent a signal with an `actorId`, that sender can pick who they are.
+- **That a replay of `authorize` matches history.** `authorize` reads your
+  data as it is today, not as it was when the call ran. That's why replay
+  leaves it off until you ask for it.
+- **That a replay covers every call.** Calls recorded before 0.6, calls with
+  masked arguments, and calls whose context wasn't fully recorded are listed
+  as not replayed. Read that list before you trust a clean report.
 - **That a timed-out handler stops.** `timeoutMs` makes Flue stop waiting and
   aborts `ctx.signal`. Code that ignores the signal keeps going, and the log
   records how it ended.
