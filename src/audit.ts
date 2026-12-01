@@ -57,6 +57,16 @@ export interface AuditEntry {
   /** Who opened the session, when the context named someone. */
   initiatorId?: string;
   tenantId: string;
+  /** The caller's roles at call time. Replay needs them for the roles check. */
+  actorRoles?: string[];
+  /** The scopes the caller was allowed at call time. */
+  scopes?: string[];
+  /**
+   * `partial` when the log cannot rebuild what the checks saw: the redactor
+   * changed the arguments, or the context carried `attributes`, initiator
+   * roles or an initiator tenant, none of which are recorded.
+   */
+  replayInputs?: "full" | "partial";
   tool: string;
   /** Present and `"primitive"` for broad, free-form-payload tools. */
   kind?: "primitive";

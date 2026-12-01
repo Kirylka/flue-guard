@@ -18,6 +18,9 @@ interface AuditEntry {
   actorId: string;
   initiatorId?: string;     // who opened the session, when the context named one
   tenantId: string;
+  actorRoles?: string[];    // the caller's roles at call time
+  scopes?: string[];        // the scopes the caller was allowed
+  replayInputs?: "full" | "partial"; // "partial": masked args or unrecorded context
   tool: string;
   kind?: "primitive";       // present only for broad, free-form-payload tools
   decision: Decision;       // "allow" | "deny" | "defer"
@@ -38,6 +41,10 @@ interface AuditEntry {
 `AuditEntryBody` is `AuditEntry` without `hash`. `AuditInput` (what the
 pipeline hands to `append`) is `AuditEntryBody` without `seq`, `prevHash`,
 and with `ts` optional.
+
+`actorRoles`, `scopes` and `replayInputs` exist so a recorded call can be
+[replayed against changed rules](/guides/replay-a-rule-change). Entries written
+before 0.6 do not have them.
 
 Which `decision`/`outcome` pairs occur when:
 [The pipeline](/explanation/pipeline#what-lands-in-the-log).

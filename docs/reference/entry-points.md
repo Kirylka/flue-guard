@@ -3,7 +3,7 @@
 flue-guard is ESM-only, requires Node >= 22.19, and declares peer
 dependencies `@flue/runtime ^2.0.8` and `valibot ^1.0.0`.
 
-Five import paths. The root has what most apps need: `govern`, the types, and
+Six import paths. The root has what most apps need: `govern`, the types, and
 the adapter *interfaces*. Implementations live on subpaths so the root stays
 small.
 
@@ -13,6 +13,7 @@ small.
 | `flue-guard/audit` | `HashChainAuditLog`, `InMemoryAuditLog`, `hashEntry`, `verifyChain`, `GENESIS_HASH` |
 | `flue-guard/adapters` | Built-in adapter implementations and helpers: `defaultRbac`, `autoApprove`, redactors, `InMemoryIdempotencyStore`, scope matchers, `toFlueTool`, `hostContextResolver` |
 | `flue-guard/jev` | Optional `createJevGuard`, `JevGuardOptions`, `JevHazard`, `JevThreshold`; requires optional peer `@typesafe-ai/sdk` 0.6 or 0.7. [Guide](/guides/jev-guard) |
+| `flue-guard/replay` | `replay`, `ReplayOptions`, `ReplayReport`, `ReplayChange`, `ReplayToolSpec`. Also the `flue-guard replay` command. [Guide](/guides/replay-a-rule-change) |
 | `flue-guard/testing` | `InMemoryAuditLog`, `InMemoryIdempotencyStore` (re-exported test doubles) |
 
 ## `flue-guard` (root)
@@ -80,6 +81,28 @@ Details: [Audit log reference](/reference/audit-log).
 | `hostContextResolver(extract)` | Context resolver for non-Flue hosts that pass a context object |
 
 Details: [Adapters reference](/reference/adapters).
+
+## `flue-guard/replay`
+
+| Export | Description |
+| --- | --- |
+| `replay(options)` | Run recorded calls against tool specs; resolves to a `ReplayReport`. Verifies the chain first and throws `GovernanceConfigError` when it does not hold |
+| `ReplayOptions` | `entries`, `tools`, and optional `authorize` (default `false`), `hmacKey`, `rbac`, `trustedSources` |
+| `ReplayReport` | `total`, `unchanged`, `newlyDenied`, `newlyAllowed`, `notReplayed`, `noSpec` |
+| `ReplayChange` | One changed call: `seq`, `tool`, `actorId`, `was`, `now`, `checked` |
+| `ReplayCheck` | `"roles" \| "scope" \| "authorize"` |
+| `ReplayToolSpec` | Any tool spec, whatever its argument and result types |
+
+`notReplayed` reasons: `recorded before replay support`,
+`no caller was recorded`, `arguments were invalid`,
+`a check crashed when recorded`, `inputs not fully recorded`.
+
+The package also installs the command
+`flue-guard replay <audit.jsonl> --tools <module> [--authorize]`. It reads the
+key of a keyed log from `FLUE_GUARD_AUDIT_HMAC_KEY`. Exit codes: 0 no call is
+newly denied, 1 at least one is, 2 the replay could not run.
+
+How to use it: [Replay a rule change](/guides/replay-a-rule-change).
 
 ## `flue-guard/testing`
 

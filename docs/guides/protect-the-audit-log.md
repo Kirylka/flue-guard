@@ -80,7 +80,11 @@ To add fields for a single tool, set `redact` on that tool. See
 
 Two things are **not** masked, because they are how you find related entries:
 **idempotency keys** and **requested scopes**. Build both from stable ids,
-never from secrets or personal data. Error messages *are* masked, because an
+never from secrets or personal data. The caller's **roles** and **allowed
+scopes** are not masked either. Every entry records them, so a call can be
+[replayed against changed rules](/guides/replay-a-rule-change). A caller with
+a very long scope list makes every entry that much longer. Error messages
+*are* masked, because an
 exception can carry a secret the handler touched.
 
 ## Operational limits
