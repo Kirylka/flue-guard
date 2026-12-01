@@ -156,5 +156,7 @@ shows how and explains why.
   retry can't send the reset link twice.
 - [Verify & protect the audit log](/guides/protect-the-audit-log): HMAC keys,
   and what the chain does and doesn't prove.
+- [Replay a rule change](/guides/replay-a-rule-change): run a changed rule
+  against the log you just wrote, and see which calls it would refuse.
 - [The trust model](/explanation/trust-model): what is guaranteed, and what
   is deliberately not.
