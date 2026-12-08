@@ -485,20 +485,27 @@ export function createGovernedToolkit(
           throw new ScopeViolationError(spec.name, denied, allowedScopes);
         }
 
-        // 5. Authorization, keyed to a declared trusted anchor.
-        if (authorize && (!dry || dry.includes("authorize"))) {
-          const a = authorize;
+        const checkAuthorization = async (approver?: string) => {
+          if (!authorize) return;
           const ok =
-            a.anchor === "caller"
-              ? await a.check(args, execCtx)
-              : await a.check(
+            authorize.anchor === "caller"
+              ? await authorize.check(args, execCtx)
+              : await authorize.check(
                   args,
-                  await options.trustedSources![a.anchor.trustedSource]!(args, ctx),
+                  await options.trustedSources![authorize.anchor.trustedSource]!(args, ctx),
                 );
           if (!ok) {
-            await denyAudit("authorization_denied");
+            await denyAudit(
+              "authorization_denied",
+              approver === undefined ? {} : { approver },
+            );
             throw new AuthorizationDeniedError(spec.name);
           }
+        };
+
+        // 5. Authorization, keyed to a declared trusted anchor.
+        if (!dry || dry.includes("authorize")) {
+          await checkAuthorization();
         }
 
         if (dry) return undefined;
@@ -584,6 +591,7 @@ export function createGovernedToolkit(
             }
           }
           approver = decision.approver;
+          await checkAuthorization(approver);
         }
 
         // For side effects, record an intent BEFORE executing. If this append

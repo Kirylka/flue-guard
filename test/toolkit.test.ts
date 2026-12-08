@@ -194,6 +194,40 @@ test("approval adapter decision is honored and approver recorded", async () => {
   assert.equal(entries[0]!.approver, "manager@acme");
 });
 
+test("ownership revoked during approval prevents the write and is audited", async () => {
+  const account = { ownerId: "a1", email: "old@example.com" };
+  const { toolkit, audit } = setup({
+    approval: {
+      async request() {
+        account.ownerId = "a2";
+        return { approved: true, approver: "manager" };
+      },
+    },
+  });
+  const tool = toolkit.defineGovernedTool({
+    name: "change_email",
+    description: "Change the account email",
+    sideEffect: true,
+    authorize: (_args, ctx) => account.ownerId === ctx.actor.id,
+    approval: true,
+    execute: ({ email }: { email: string }) => {
+      account.email = email;
+    },
+  });
+
+  await assert.rejects(
+    () => tool.execute({ email: "new@example.com" }),
+    AuthorizationDeniedError,
+  );
+  assert.equal(account.email, "old@example.com");
+  assert.deepEqual(
+    (await audit.entries()).map(({ decision, error, approver }) => ({
+      decision, error, approver,
+    })),
+    [{ decision: "deny", error: "authorization_denied", approver: "manager" }],
+  );
+});
+
 test("missing context denies with MissingContextError and audits unknown actor", async () => {
   const audit = new InMemoryAuditLog();
   const toolkit = createGovernedToolkit({

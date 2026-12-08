@@ -43,6 +43,11 @@ Return `false` to let the call through. Two shortcuts cover the fixed cases:
   count as a check, so a tool with `sideEffect: true` still needs `scope`,
   `authorize`, or `requireRoles`.
 
+When an adapter approves within the same invocation, flue-guard runs the tool's
+`authorize` check again, including any trusted source it uses. Have that check
+read current state if ownership can change. For writes, enforce the ownership
+condition in the database update too: state can still change after the check.
+
 ## Write an adapter that suspends instead of blocking
 
 Real approvals take minutes or hours. Nothing can wait that long inside one
